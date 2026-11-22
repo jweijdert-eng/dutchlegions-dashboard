@@ -33,7 +33,7 @@ export default function Callback() {
             const info = await fetch(`https://esi.evetech.net/latest/characters/${token.characterId}/`)
               .then(r => r.json()).catch(() => null)
             const inCorp     = settings.require_corp     && info?.corporation_id === 98652891
-            const inAlliance = settings.require_alliance && info?.alliance_id    === 99013537
+            const inAlliance = settings.require_alliance && info?.alliance_id    === 99009163
             // Allowlist van hele corps/alliances
             let inOrgAllow = false
             if (!inCorp && !inAlliance) {
@@ -45,7 +45,7 @@ export default function Callback() {
             if (!inCorp && !inAlliance && !inOrgAllow) {
               const who = [
                 settings.require_corp     ? 'Dutch Legions corp' : null,
-                settings.require_alliance ? 'Insidious alliance' : null,
+                settings.require_alliance ? 'Dracarys. alliance' : null,
               ].filter(Boolean).join(' of ')
               throw new Error(`Toegang geweigerd. Alleen ${who} leden (of characters/corps op de allowlist) mogen inloggen.`)
             }

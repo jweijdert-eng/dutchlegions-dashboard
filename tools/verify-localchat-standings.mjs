@@ -9,7 +9,7 @@ const b64u = (o) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/=
 const JWT = 'x.' + b64u({ scp: [], exp: Math.floor(Date.now() / 1000) + 7200, name: 'Ikzelf', sub: 'CHARACTER:EVE:90000001' }) + '.y'
 
 const IK = 90000001, CORPMAAT = 2001, ALLYMAAT = 2002, BLAUW = 2003, VREEMDE = 2004
-const MIJN_CORP = 98652891, MIJN_ALLY = 99013537
+const MIJN_CORP = 98652891, MIJN_ALLY = 99009163
 const namen = { 'Ikzelf': IK, 'Corp Maatje': CORPMAAT, 'Ally Maatje': ALLYMAAT, 'Blauwe Vriend': BLAUW, 'Vreemde Snuiter': VREEMDE }
 const info = {
   [IK]:       { corporation_id: MIJN_CORP, alliance_id: MIJN_ALLY },

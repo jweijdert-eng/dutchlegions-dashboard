@@ -168,7 +168,7 @@ export default function SovTimer() {
         <Stat label="Structuren" waarde={String(feed?.aantal ?? 0)} />
         <Stat label="Pakbaar nu" waarde={String(feed?.kwetsbaar_nu ?? 0)} kleur="var(--green)" />
         <Stat label="Onder aanval" waarde={String(feed?.onder_aanval ?? 0)} kleur="var(--red)" />
-        <Stat label="Van ons (Insidious.)" waarde={String(feed?.ours_count ?? 0)} kleur="var(--blue)"
+        <Stat label="Van ons (Dracarys.)" waarde={String(feed?.ours_count ?? 0)} kleur="var(--blue)"
               alert={!!feed?.ours_attack}
               sub={feed?.ours_attack ? `⚠ ${feed.ours_attack} onder aanval` : undefined} />
         <div className="card" style={{ padding: '.55rem .8rem', flex: '2 1 240px', minWidth: 200,

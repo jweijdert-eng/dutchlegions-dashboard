@@ -5,7 +5,5 @@
 export interface IntelChannel { prefix: string; label: string }
 
 export const DEFAULT_INTEL_CHANNELS: IntelChannel[] = [
-  { prefix: 'wc.Dek+Fa+PB',   label: 'Dek / Fa / PB' },
-  { prefix: 'wc.Vale+Tr+Ge',  label: 'Vale / Tr / Ge' },
-  { prefix: 'wc.Venal+Br+Te', label: 'Venal / Br / Te' },
+  { prefix: 'southeast.imperium', label: 'Southeast' },
 ]

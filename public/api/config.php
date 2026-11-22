@@ -12,7 +12,7 @@ define('GITHUB_REPO', 'jweijdert-eng/dutchlegions-dashboard');
 // EVE voor deze app heeft uitgegeven tellen; een token van een andere EVE-tool niet.
 define('EVE_CLIENT_ID', '28c22b1bbaeb4058bac25924e60d9266');
 define('CORP_ID', 98652891);
-define('ALLIANCE_ID', 99013537);
+define('ALLIANCE_ID', 99009163);   // Dracarys. (sinds nov 2026; was Insidious. 99013537)
 
 function getDB(): PDO {
     $pdo = new PDO('mysql:host='.DB_HOST.';dbname='.DB_NAME.';charset=utf8', DB_USER, DB_PASS);

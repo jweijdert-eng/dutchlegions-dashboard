@@ -143,7 +143,7 @@ function MaintenancePage() {
       <div style={{ position: 'relative', zIndex: 10, textAlign: 'center', width: '100%', maxWidth: 420, padding: '0 1.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1.5rem', marginBottom: '1.5rem' }}>
           {[
-            { src: `https://images.evetech.net/alliances/99013537/logo?size=256`, alt: 'Alliance Logo' },
+            { src: `https://images.evetech.net/alliances/99009163/logo?size=256`, alt: 'Alliance Logo' },
             { src: `https://images.evetech.net/corporations/98652891/logo?size=256`, alt: 'Corporation Logo' },
           ].map(logo => (
             <img key={logo.alt} src={logo.src} alt={logo.alt} width={80} height={80} style={{ borderRadius: '50%', display: 'block' }} />

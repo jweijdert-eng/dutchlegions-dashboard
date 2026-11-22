@@ -16,7 +16,7 @@ require_once 'config.php';
 cors();
 
 const SOV_DEFAULT_REGION = 10000053;   // Cobalt Edge
-const SOV_HOME_ALLIANCE  = 99013537;   // Insidious. — "wij"
+const SOV_HOME_ALLIANCE  = 99009163;   // Dracarys. — "wij"
 const SOV_TTL            = 45;         // sov-status 45s — snel genoeg voor scores/⚡
 const SOV_STATIC_TTL     = 2592000;   // regio-kaart + namen 30 dagen
 const SOV_TYPES          = [32458 => 'IHUB', 32226 => 'TCU'];

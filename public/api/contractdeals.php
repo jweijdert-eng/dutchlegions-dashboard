@@ -587,7 +587,7 @@ function cdWaardeer(PDO $pdo, array $kandidaten): array {
 // goedkoper is dan zelf halen. Via de sov-kaart weet de frontend welke systemen
 // van ons zijn; structure-namen lost die zelf op met het token van de gebruiker.
 const CD_THUIS_REGIO     = 10000060;   // Delve
-const CD_THUIS_ALLIANTIE = 99013537;   // Insidious. — "wij"
+const CD_THUIS_ALLIANTIE = 99009163;   // Dracarys. — "wij"
 const CD_SOV_SECONDEN    = 21600;      // sov-kaart 6 uur vasthouden, verandert zelden
 const CD_ERTS_SECONDEN   = 86400;      // ertslijst uit de SDE-bundels 1 dag vasthouden
 const CD_CAT_ASTEROID    = 25;         // SDE-categorie van alle erts

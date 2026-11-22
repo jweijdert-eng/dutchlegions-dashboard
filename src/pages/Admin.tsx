@@ -72,7 +72,7 @@ interface SettingMeta { label: string; desc: string; icon: string; group: 'acces
 const SETTING_META: Record<SettingKey, SettingMeta> = {
   maintenance_mode: { label: 'Onderhoudsmodus',                 desc: 'Sluit de site af voor members — alleen admins hebben toegang.', icon: '🛠️', group: 'access', danger: true },
   require_corp:     { label: 'Alleen Dutch Legions corp',       desc: 'Alleen leden van de corporatie kunnen inloggen.',               icon: '🪪', group: 'access' },
-  require_alliance: { label: 'Alleen Insidious alliance',       desc: 'Alleen leden van de alliantie kunnen inloggen.',                icon: '🤝', group: 'access' },
+  require_alliance: { label: 'Alleen Dracarys. alliance',        desc: 'Alleen leden van de alliantie kunnen inloggen.',                icon: '🤝', group: 'access' },
   local_chat:       { label: 'Local Chat zichtbaar voor members', desc: 'Toont het Local Chat-menu-item in de zijbalk voor members.',  icon: '💬', group: 'features' },
 }
 const SETTING_GROUPS: { key: 'access' | 'features'; label: string }[] = [

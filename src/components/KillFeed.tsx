@@ -3,7 +3,7 @@ import { getKillmailDetail, resolveNames, type Killmail } from '../api/esi'
 import { secColor } from '../utils/secColor'
 
 const CORP_ID = 98652891       // Dutch Legions
-const ALLIANCE_ID = 99013537   // Insidious
+const ALLIANCE_ID = 99009163   // Dracarys.
 
 interface ZkbKill { killmail_id: number; zkb?: { hash: string; totalValue?: number } }
 interface FeedItem { km: Killmail; value: number; loss: boolean }

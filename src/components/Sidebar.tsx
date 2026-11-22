@@ -42,7 +42,7 @@ const LINK_COLORS = ['#00b4d8', '#f0a030', '#4ade80', '#a78bfa', '#f472b6', '#e0
 
 // Standaard externe links (als de admin er nog geen heeft ingesteld in siteconfig).
 const DEFAULT_LINKS = [
-  { label: 'Insidious Auth',            url: 'https://auth.insidiousevil.org/',    color: '#e05555' },
+  { label: 'Dracarys Auth',             url: 'https://seat.dc-eve.com/home',       color: '#e05555' },
   { label: 'Dutch Legions',             url: 'https://dutchlegions.nl/dashboard/', color: '#f0a030' },
   { label: 'Dutch Legions - Logistics', url: 'https://procurer.space/',            color: '#4ade80' },
 ]

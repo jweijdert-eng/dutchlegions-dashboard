@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { startLogin } from '../auth/sso'
 
 const CORP_ID     = 98652891
-const ALLIANCE_ID = 99013537
+const ALLIANCE_ID = 99009163
 const CORP_LOGO     = `https://images.evetech.net/corporations/${CORP_ID}/logo?size=256`
 const ALLIANCE_LOGO = `https://images.evetech.net/alliances/${ALLIANCE_ID}/logo?size=256`
 
