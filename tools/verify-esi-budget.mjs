@@ -16,7 +16,7 @@ const TOKENS = Array.from({ length: N }, (_, i) => ({
   expiresAt: verlopen * 1000, characterId: 90000001 + i, characterName: `Alt ${i}`,
 }))
 
-async function run(laagBudget) {
+async function run(laagBudget, walletVol = false) {
   const b = await chromium.launch({ channel: 'msedge', headless: true })
   const ctx = await b.newContext({ viewport: { width: 1500, height: 1000 } })
   await ctx.addInitScript(({ toks }) => { if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.setItem('eve_tokens', JSON.stringify(toks)) } }, { toks: TOKENS })
@@ -41,6 +41,7 @@ async function run(laagBudget) {
       'access-control-allow-origin': '*', 'access-control-expose-headers': 'Retry-After, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages' }
     if (laagBudget && eersteLaag && auth) { eersteLaag = false; h['x-esi-error-limit-remain'] = '5'; h['x-esi-error-limit-reset'] = '3' }
     if (exp !== null && exp < Date.now()) return r.fulfill({ status: 401, headers: h, body: '{"error":"expired"}' })
+    if (walletVol && r.request().url().includes('/wallet/')) return r.fulfill({ status: 429, headers: { ...h, 'retry-after': '60', 'x-ratelimit-group': 'char-wallet' }, body: '{"error":"rate limited"}' })
     r.fulfill({ status: 200, headers: h, body: r.request().url().includes('/wallet/?') ? '1000000' : '[]' })
   })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message))
@@ -66,3 +67,12 @@ console.log('Foutteller laag (5 over, reset 3 s):')
 console.log('  ESI-calls:', c.esi.length, '— grootste pauze tussen calls:', gat, 'ms', gat >= 2500 ? 'OK (app remde)' : 'FOUT (geen rem)')
 console.log('  calls binnen 2 s na de lage teller:', geauth.filter(e => e.t > eerste && e.t - eerste < 2000).length)
 console.log('  JS-fouten:', c.errs.length ? c.errs : 'geen')
+
+const w = await run(false, true)
+const wallet = w.esi.filter(e => e.url.includes('/wallet/'))
+const rest = w.esi.filter(e => !e.url.includes('/wallet/'))
+const laatsteRest = rest.length ? Math.max(...rest.map(e => e.t)) - w.t0 : 0
+console.log('Wallet-bucket vol (429, Retry-After 60):')
+const herhaald = wallet.length - new Set(wallet.map(e => e.url)).size
+console.log('  wallet-calls:', wallet.length, '— waarvan herhaald:', herhaald, herhaald === 0 ? 'OK (geen retry op 429)' : 'FOUT')
+console.log('  andere ESI-calls:', rest.length, '— laatste na', laatsteRest, 'ms', rest.length > 20 && laatsteRest < 3500 ? 'OK (site loopt door)' : 'FOUT')

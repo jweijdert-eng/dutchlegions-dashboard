@@ -67,14 +67,51 @@ function _bearerExp(init?: RequestInit): number | null {
 // Fetch met retry/backoff op transiente ESI-fouten (429, 5xx, netwerk). 420 wordt
 // niet doorgebonkt: we wachten tot het budget gereset is en proberen het dan één
 // keer. Andere 4xx (403/404/422) gaan direct terug — dat zijn echte fouten.
+// GET's delen: vragen twee componenten tegelijk hetzelfde (Dashboard en Sidebar willen
+// allebei de wallet), dan gaat er één verzoek uit. Een 429 (route-bucket op) wordt tot
+// de Retry-After onthouden, zodat niet elk component opnieuw tegen de dichte deur loopt.
+const _inflightGet = new Map<string, Promise<Response>>()
+const _blockedGet  = new Map<string, { until: number; res: Response }>()
+
 async function esiFetch(url: string, init?: RequestInit, attempts = 4): Promise<Response> {
   const exp = _bearerExp(init)
   if (exp !== null && exp < Date.now() + 5000) {
     return new Response('{"error":"token expired (client-side)"}', { status: 401, headers: { 'Content-Type': 'application/json' } })
   }
+  if ((init?.method ?? 'GET').toUpperCase() !== 'GET') return _esiFetchSlot(url, init, attempts)
+
+  const h = init?.headers as Record<string, string> | undefined
+  const key = `${url}|${(h?.Authorization ?? '').slice(-24)}`
+  const blok = _blockedGet.get(key)
+  if (blok && blok.until > Date.now()) return blok.res.clone()
+  let p = _inflightGet.get(key)
+  if (!p) {
+    p = _esiFetchSlot(url, init, attempts).then(res => {
+      if (res.status === 429) {
+        const ra = parseInt(res.headers.get('retry-after') ?? '')
+        const sec = Math.min(Math.max(Number.isFinite(ra) ? ra : 30, 5), 900)
+        _blockedGet.set(key, { until: Date.now() + sec * 1000, res: res.clone() })
+      }
+      return res
+    }).finally(() => _inflightGet.delete(key))
+    _inflightGet.set(key, p)
+  }
+  return (await p).clone()
+}
+
+async function _esiFetchSlot(url: string, init?: RequestInit, attempts = 4): Promise<Response> {
+  const t0 = performance.now()
   await _acquire()
+  const t1 = performance.now()
   try {
-    return await _esiFetchInner(url, init, attempts)
+    const res = await _esiFetchInner(url, init, attempts)
+    const ms = performance.now() - t0
+    if (ms > 3000 || res.status === 420 || res.status === 429) {
+      // Diagnose voor "het is traag": zichtbaar in F12 → Console.
+      console.warn(`[ESI traag] ${res.status} ${Math.round(ms)} ms (wachtrij ${Math.round(t1 - t0)} ms) ${url.replace(BASE, '').split('?')[0]}`,
+        res.headers.get('x-ratelimit-group') ?? '', res.headers.get('x-ratelimit-remaining') ?? '')
+    }
+    return res
   } finally {
     _release()
   }
@@ -104,7 +141,15 @@ async function _esiFetchInner(url: string, init?: RequestInit, attempts = 4): Pr
     }
     if (i === attempts - 1) break
     const ra = parseInt(res.headers.get('retry-after') ?? '')
-    await _sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 10000) : Math.min(2000, 250 * 2 ** i) + Math.random() * 150)
+    // 429 = de route-bucket (per character, per 15 min) is op. Dan niet wachten met een
+    // bezet slot: dat legt bij een paar tegelijk de hele site stil. Alleen bij een korte
+    // Retry-After nog één keer proberen.
+    if (res.status === 429) {
+      if (i > 0 || !(Number.isFinite(ra) && ra > 0 && ra <= 2)) break
+      await _sleep(ra * 1000)
+      continue
+    }
+    await _sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 5000) : Math.min(2000, 250 * 2 ** i) + Math.random() * 150)
   }
   return last!
 }
@@ -836,24 +881,35 @@ export const getSkillsInfo   = (id: number, token: string) => esiGet<SkillsInfo>
 export const getCorporation  = (id: number) => esiGet<CorporationInfo>(`/corporations/${id}/`)
 export const getAlliance     = (id: number) => esiGet<AllianceInfo>(`/alliances/${id}/`)
 
+// Bewaard zolang ESI het zelf bewaart (journaal: een uur). Zonder dit haalde de Sidebar
+// pagina 1 bij elke paginawissel opnieuw op, uit de kleine char-wallet-bucket (150/15 min).
+const _journalCache = new Map<string, { data: WalletJournalEntry[]; expires: number }>()
+
 export async function getWalletJournal(id: number, token: string, pages = 3): Promise<WalletJournalEntry[]> {
+  const ckey = `${id}:${pages}`
+  const hit = _journalCache.get(ckey)
+  if (hit && hit.expires > Date.now()) return hit.data
   // Pagina 1 apart ophalen om X-Pages te lezen → daarna alleen bestaande pagina's
   // (voorkomt 404-geprobeer op niet-bestaande pagina's in de console).
   let res: Response
   try {
     res = await esiFetch(`${BASE}/characters/${id}/wallet/journal/?page=1&datasource=tranquility`, { headers: { Authorization: `Bearer ${token}` } })
-  } catch { return [] }
-  if (!res.ok) return []
+  } catch { return hit?.data ?? [] }
+  if (!res.ok) return hit?.data ?? []          // oud maar waar > leeg
   const total = parseInt(res.headers.get('x-pages') ?? '1', 10) || 1
+  const maxAge = Math.min(Math.max(parseInt((res.headers.get('cache-control') ?? '').match(/max-age=(\d+)/)?.[1] ?? '300'), 60), 3600)
   const first = (await res.json().catch(() => [])) as WalletJournalEntry[]
   const last = Math.min(total, pages)
-  if (last <= 1) return first
-  const rest = await Promise.all(
+  let compleet = true
+  const rest = last <= 1 ? [] : await Promise.all(
     Array.from({ length: last - 1 }, (_, i) =>
-      esiGet<WalletJournalEntry[]>(`/characters/${id}/wallet/journal/?page=${i + 2}`, token).catch(() => [] as WalletJournalEntry[])
+      esiGet<WalletJournalEntry[]>(`/characters/${id}/wallet/journal/?page=${i + 2}`, token).catch(() => { compleet = false; return [] as WalletJournalEntry[] })
     )
   )
-  return [first, ...rest].flat()
+  const data = [first, ...rest].flat()
+  // Miste er een pagina, dan maar kort bewaren: een halve lijst is geen feit.
+  _journalCache.set(ckey, { data, expires: Date.now() + (compleet ? maxAge : 60) * 1000 })
+  return data
 }
 
 export async function getKillmailDetail(id: number, hash: string): Promise<Killmail | null> {
