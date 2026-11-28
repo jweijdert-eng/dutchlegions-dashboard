@@ -570,6 +570,8 @@ function AccountDropdown({ tokens, charData, selectedCharId, setSelectedCharId, 
   )
 }
 
+let _charDataCache = new Map<number, CharData>()
+
 export default function Sidebar({ mobile = false, open = false, onClose }: { mobile?: boolean; open?: boolean; onClose?: () => void } = {}) {
   const { tokens, removeToken, selectedCharId, setSelectedCharId, mainCharId, setMainCharId } = useAuth()
   const { previewMode } = useLayoutMode()
@@ -661,7 +663,11 @@ export default function Sidebar({ mobile = false, open = false, onClose }: { mob
     setCollapsedRaw(c => { localStorage.setItem('sidebar_collapsed', c ? '0' : '1'); return !c })
   }
 
-  const [charData, setCharData] = useState<Map<number, CharData>>(new Map())
+  // Bewaard buiten het component: elke pagina tekent een eigen Layout, dus de Sidebar
+  // wordt bij elke klik opnieuw opgebouwd. Zo staan wallet en alliantie er meteen.
+  const [charData, setCharDataState] = useState<Map<number, CharData>>(_charDataCache)
+  const setCharData = (f: (prev: Map<number, CharData>) => Map<number, CharData>) =>
+    setCharDataState(prev => { _charDataCache = f(prev); return _charDataCache })
 
   useEffect(() => {
     if (tokens.length === 0) return

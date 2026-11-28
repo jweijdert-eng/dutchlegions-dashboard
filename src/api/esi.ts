@@ -33,10 +33,45 @@ function _release(): void {
   else _active--        // niemand wacht → slot vrijgeven
 }
 
-// Fetch met retry/backoff op transiente ESI-fouten (420 error-limited, 5xx, netwerk).
-// Andere 4xx (403/404/422) worden direct teruggegeven — dat zijn echte fouten, geen
-// rate-limiting. Voorkomt dat bij veel locaties tegelijk namen/security wegvallen.
+// ESI-foutbudget: ~100 fouten per 60 s per IP. Elke 4xx telt mee, ook 401 van een
+// verlopen token. Daaroverheen geeft ESI een minuut lang 420 op alles. Daarom lezen
+// we de teller bij elk antwoord en remmen we zelf vóór de grens. Tijdens de rem
+// gaat er niets naar ESI; de calls wachten tot de reset.
+const _ERR_MARGIN = 15
+let _pauseUntil = 0
+
+function _noteErrorBudget(res: Response) {
+  const remain = parseInt(res.headers.get('x-esi-error-limit-remain') ?? '')
+  const reset  = parseInt(res.headers.get('x-esi-error-limit-reset') ?? '')
+  if (res.status === 420 || (Number.isFinite(remain) && remain < _ERR_MARGIN)) {
+    const sec = Number.isFinite(reset) && reset > 0 ? reset : 60
+    _pauseUntil = Math.max(_pauseUntil, Date.now() + sec * 1000 + 500)
+  }
+}
+
+// Verlopen token? Dan niet eens naar ESI sturen: dat levert alleen een 401 op die
+// van het foutbudget afgaat. Geeft de exp uit de JWT, of null als het geen JWT is.
+function _bearerExp(init?: RequestInit): number | null {
+  const h = init?.headers
+  const auth = h instanceof Headers ? h.get('Authorization')
+    : Array.isArray(h) ? (h.find(([k]) => k.toLowerCase() === 'authorization')?.[1] ?? null)
+    : (h as Record<string, string> | undefined)?.Authorization ?? (h as Record<string, string> | undefined)?.authorization ?? null
+  if (!auth?.startsWith('Bearer ')) return null
+  try {
+    const part = auth.slice(7).split('.')[1]
+    const exp = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))).exp
+    return typeof exp === 'number' ? exp * 1000 : null
+  } catch { return null }
+}
+
+// Fetch met retry/backoff op transiente ESI-fouten (429, 5xx, netwerk). 420 wordt
+// niet doorgebonkt: we wachten tot het budget gereset is en proberen het dan één
+// keer. Andere 4xx (403/404/422) gaan direct terug — dat zijn echte fouten.
 async function esiFetch(url: string, init?: RequestInit, attempts = 4): Promise<Response> {
+  const exp = _bearerExp(init)
+  if (exp !== null && exp < Date.now() + 5000) {
+    return new Response('{"error":"token expired (client-side)"}', { status: 401, headers: { 'Content-Type': 'application/json' } })
+  }
   await _acquire()
   try {
     return await _esiFetchInner(url, init, attempts)
@@ -47,7 +82,10 @@ async function esiFetch(url: string, init?: RequestInit, attempts = 4): Promise<
 
 async function _esiFetchInner(url: string, init?: RequestInit, attempts = 4): Promise<Response> {
   let last: Response | undefined
+  let limited = false
   for (let i = 0; i < attempts; i++) {
+    const wacht = _pauseUntil - Date.now()
+    if (wacht > 0) await _sleep(wacht)
     let res: Response
     try {
       res = await fetch(url, init)
@@ -56,11 +94,17 @@ async function _esiFetchInner(url: string, init?: RequestInit, attempts = 4): Pr
       await _sleep(Math.min(2000, 250 * 2 ** i) + Math.random() * 150)
       continue
     }
-    if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 420)) return res
+    _noteErrorBudget(res)
+    if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 420 && res.status !== 429)) return res
     last = res
+    if (res.status === 420) {
+      if (limited) break          // al eens gewacht: niet blijven proberen
+      limited = true
+      continue                    // de lus wacht tot _pauseUntil en probeert dan nog één keer
+    }
     if (i === attempts - 1) break
     const ra = parseInt(res.headers.get('retry-after') ?? '')
-    await _sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 5000) : Math.min(2000, 250 * 2 ** i) + Math.random() * 150)
+    await _sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 10000) : Math.min(2000, 250 * 2 ** i) + Math.random() * 150)
   }
   return last!
 }
@@ -274,7 +318,7 @@ export async function getAssetLocations(_characterId: number, _token: string): P
 export async function getAssetNames(characterId: number, itemIds: number[], token: string): Promise<Map<number, string>> {
   if (itemIds.length === 0) return new Map()
   try {
-    const res = await fetch(`${BASE}/characters/${characterId}/assets/names/?datasource=tranquility`, {
+    const res = await esiFetch(`${BASE}/characters/${characterId}/assets/names/?datasource=tranquility`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(itemIds),
@@ -814,7 +858,7 @@ export async function getWalletJournal(id: number, token: string, pages = 3): Pr
 
 export async function getKillmailDetail(id: number, hash: string): Promise<Killmail | null> {
   try {
-    const res = await fetch(`${BASE}/killmails/${id}/${hash}/?datasource=tranquility`)
+    const res = await esiFetch(`${BASE}/killmails/${id}/${hash}/?datasource=tranquility`)
     if (!res.ok) return null
     return res.json() as Promise<Killmail>
   } catch { return null }
@@ -824,7 +868,7 @@ export async function getCharacterKillmails(
   charId: number, token: string, page = 1
 ): Promise<{ killmail_id: number; killmail_hash: string }[]> {
   try {
-    const res = await fetch(
+    const res = await esiFetch(
       `${BASE}/characters/${charId}/killmails/recent/?datasource=tranquility&page=${page}`,
       { headers: { Authorization: `Bearer ${token}` } }
     )
@@ -1217,7 +1261,7 @@ export async function searchStructure(
   charId: number, token: string, name: string
 ): Promise<{ ids: number[]; forbidden: boolean }> {
   try {
-    const res = await fetch(
+    const res = await esiFetch(
       `${BASE}/characters/${charId}/search/?categories=structure&search=${encodeURIComponent(name)}&datasource=tranquility`,
       { headers: { Authorization: `Bearer ${token}` } }
     )
@@ -1230,7 +1274,7 @@ export async function searchStructure(
 
 export async function resolveSystemId(name: string): Promise<number | null> {
   try {
-    const res = await fetch(`${BASE}/universe/ids/?datasource=tranquility`, {
+    const res = await esiFetch(`${BASE}/universe/ids/?datasource=tranquility`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify([name]),
@@ -1301,7 +1345,7 @@ export async function searchMarketStructures(
 
   if (!_mktStructIds) {
     try {
-      const res = await fetch(`${BASE}/universe/structures/?filter=market&datasource=tranquility`, {
+      const res = await esiFetch(`${BASE}/universe/structures/?filter=market&datasource=tranquility`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       _mktStructIds = res.ok ? (await res.json() as number[]) : []
@@ -1350,7 +1394,7 @@ export async function getStructureOrders(structureId: number, token: string): Pr
 export async function resolveTypeIds(names: string[]): Promise<Map<string, number>> {
   if (names.length === 0) return new Map()
   try {
-    const res = await fetch(`${BASE}/universe/ids/?datasource=tranquility`, {
+    const res = await esiFetch(`${BASE}/universe/ids/?datasource=tranquility`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(names),

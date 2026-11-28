@@ -62,21 +62,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(tokens))
   }, [tokens])
 
-  async function doRefresh() {
+  // Eén verversing tegelijk: EVE geeft bij elke verversing een nieuwe refresh-token,
+  // dus twee rondes door elkaar (interval + terug in beeld) zouden elkaar dwarszitten.
+  const refreshing = useRef<Promise<void> | null>(null)
+  function doRefresh(): Promise<void> {
+    if (refreshing.current) return refreshing.current
     const now = Date.now()
-    const current = tokensRef.current
-    const needsRefresh = current.filter(t => t.expiresAt - now < 5 * 60 * 1000)
-    if (needsRefresh.length === 0) return
-    const refreshed = await Promise.all(
-      needsRefresh.map(t => refreshAccessToken(t).catch(() => t))
-    )
-    setTokens(prev =>
-      prev.map(t => refreshed.find(r => r.characterId === t.characterId) ?? t)
-    )
+    const needsRefresh = tokensRef.current.filter(t => t.expiresAt - now < 5 * 60 * 1000)
+    if (needsRefresh.length === 0) return Promise.resolve()
+    refreshing.current = (async () => {
+      const refreshed = await Promise.all(
+        needsRefresh.map(t => refreshAccessToken(t).catch(() => t))
+      )
+      const next = tokensRef.current.map(t => refreshed.find(r => r.characterId === t.characterId) ?? t)
+      tokensRef.current = next
+      setTokens(next)
+    })().finally(() => { refreshing.current = null })
+    return refreshing.current
   }
 
-  // Refresh direct bij laden (verlopen tokens na page reload)
-  useEffect(() => { doRefresh() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Zijn er bij het openen verlopen tokens (je was >20 min weg), dan eerst verversen
+  // en pas daarna de app tonen. Anders vuurt elke pagina zijn ESI-calls af met
+  // verlopen tokens: per character ~13 keer 401, en bij een handvol characters zit
+  // je over het ESI-foutbudget en krijgt de hele site een minuut lang 420.
+  const [ready, setReady] = useState(() => !loadTokens().some(t => t.expiresAt - Date.now() < 60_000))
+  useEffect(() => {
+    const vangnet = setTimeout(() => setReady(true), 8000)   // login.eveonline.com hangt? niet eeuwig wachten
+    doRefresh().finally(() => { clearTimeout(vangnet); setReady(true) })
+    return () => clearTimeout(vangnet)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Terug in het tabblad (na slaapstand of lang op de achtergrond): timers liepen
+  // niet, dus de tokens kunnen verlopen zijn. Meteen verversen.
+  useEffect(() => {
+    const opZicht = () => { if (document.visibilityState === 'visible') doRefresh() }
+    document.addEventListener('visibilitychange', opZicht)
+    return () => document.removeEventListener('visibilitychange', opZicht)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Geforceerde re-login: de admin kan in Admin → Instellingen een nieuwe
   // "auth_epoch" zetten. Zodra de door de server bekende epoch afwijkt van wat
@@ -106,8 +128,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Heartbeat: update last_seen direct bij laden én elke 5 minuten
   useEffect(() => {
+    if (!ready) return
     function sendHeartbeat() {
       for (const t of tokensRef.current) {
+        if (t.expiresAt < Date.now()) continue
         fetch('/api/checkin.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -118,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sendHeartbeat()
     const id = setInterval(sendHeartbeat, 5 * 60_000)
     return () => clearInterval(id)
-  }, [])
+  }, [ready])
 
   const addToken = useCallback((token: TokenData) => {
     setTokens(prev => [...prev.filter(t => t.characterId !== token.characterId), token])
@@ -144,7 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={{ tokens, activeTokens, selectedCharId, setSelectedCharId, mainCharId, setMainCharId, addToken, removeToken }}>
-      {children}
+      {ready ? children : <div style={{ minHeight: '100vh', background: 'var(--bg, #05050e)' }} />}
     </AuthContext.Provider>
   )
 }
