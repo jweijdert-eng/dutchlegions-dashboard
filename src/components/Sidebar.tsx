@@ -14,6 +14,7 @@ import { useMemberSettings } from '../utils/memberSettings'
 import { getWallet, getWalletJournal, getCharacterInfo, getAlliance, clearEsiCache } from '../api/esi'
 import SolarSystem from './SolarSystem'
 import EveImage from './EveImage'
+import EveClock from './EveClock'
 
 function Sparkline({ values }: { values: number[] }) {
   const min = Math.min(...values)
@@ -188,9 +189,11 @@ const rowStyle = (isActive: boolean, collapsed: boolean, nested: boolean): React
   padding: collapsed ? '0.55rem 0' : nested ? '0.4rem 1rem 0.4rem 0.9rem' : '0.55rem 1rem',
   justifyContent: collapsed ? 'center' : 'flex-start',
   position: 'relative', textDecoration: 'none',
-  background: isActive ? 'rgba(0,180,216,0.07)' : 'transparent',
+  background: isActive ? 'linear-gradient(90deg, rgba(0,180,216,0.16), rgba(0,180,216,0.04))' : 'transparent',
   borderLeft: `2px solid ${isActive ? 'var(--blue)' : 'transparent'}`,
-  color: isActive ? 'var(--blue)' : nested ? 'var(--text-dim)' : 'var(--text)',
+  borderRadius: collapsed ? 8 : '0 8px 8px 0',
+  marginRight: collapsed ? 0 : 8,
+  color: isActive ? '#bdefff' : nested ? 'var(--text-dim)' : 'var(--text)',
   userSelect: 'none',
   fontSize: nested ? '0.72rem' : '0.75rem',
   marginLeft: nested ? -1 : undefined,
@@ -235,8 +238,8 @@ function GroupRow({ group, badgeCount, collapsed, open, onToggle, renderChild, a
   const expanded = open   // de in-/uitklap-keuze is leidend, ook als je op een subpagina staat
   return (
     <div>
-      <div onClick={onToggle} title={collapsed ? group.label : undefined}
-        style={{
+      <div onClick={onToggle} title={collapsed ? group.label : undefined} data-group=""
+        style={{ borderRadius: collapsed ? 8 : '0 8px 8px 0', marginRight: collapsed ? 0 : 8,
           display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer',
           padding: collapsed ? '0.55rem 0' : '0.55rem 1rem', justifyContent: collapsed ? 'center' : 'flex-start',
           color: childActive ? 'var(--blue)' : 'var(--text)', userSelect: 'none',
@@ -245,10 +248,10 @@ function GroupRow({ group, badgeCount, collapsed, open, onToggle, renderChild, a
         <span style={{ fontSize: 13, width: 16, textAlign: 'center', flexShrink: 0 }}>{group.icon}</span>
         {!collapsed && <span style={{ fontSize: '0.66rem', fontWeight: 700, letterSpacing: '0.06em', flex: 1, textTransform: 'uppercase' }}>{group.label}{adminOnly ? <span title="Alleen zichtbaar voor admin" style={{ marginLeft: 5, opacity: 0.8 }}>🔒</span> : ''}</span>}
         {!collapsed && totalBadge > 0 && !expanded && <Badge count={totalBadge} />}
-        {!collapsed && <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{expanded ? '▾' : '▸'}</span>}
+        {!collapsed && <span className="dl-chev" style={{ fontSize: '0.6rem', color: 'var(--text-dim)', transform: expanded ? 'rotate(90deg)' : 'none' }}>▸</span>}
       </div>
       {!collapsed && expanded && (
-        <div style={{ marginLeft: '1.1rem', borderLeft: '1px solid var(--border)', paddingTop: 1, paddingBottom: 2 }}>
+        <div className="dl-nav-kids" style={{ marginLeft: '1.1rem', borderLeft: '1px solid var(--border)', paddingTop: 1, paddingBottom: 2 }}>
           {group.children.map(p => renderChild(p))}
         </div>
       )}
@@ -739,7 +742,7 @@ export default function Sidebar({ mobile = false, open = false, onClose }: { mob
       : sharedCorpId
 
   return (
-    <nav style={{
+    <nav className="dl-nav" style={{
       width: mobile ? 230 : collapsed ? 58 : 200,
       background: 'var(--surface)',
       borderRight: '1px solid var(--border)',
@@ -760,21 +763,27 @@ export default function Sidebar({ mobile = false, open = false, onClose }: { mob
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', padding: mobile ? '0.7rem 1rem' : collapsed ? '1.1rem 0' : '1.1rem 1rem', borderBottom: '1px solid var(--border)' }}>
         {!collapsed && (
           <NavLink to="/" end style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            {selectedCorpId ? (
-              <EveImage
-                category="corporations"
-                id={selectedCorpId}
-                variation="logo"
-                size={32}
-                px={26}
-                style={{ borderRadius: 4, border: '1px solid rgba(0,180,216,0.2)', background: 'var(--surface)', width: 32, height: 32, flexShrink: 0 }}
-              />
-            ) : (
-              <span style={{ color: 'var(--blue)', fontSize: 18 }}>⬡</span>
-            )}
+            <div style={{ position: 'relative', width: 40, height: 40, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+              <svg className="dl-spin" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
+                <circle cx="20" cy="20" r="18.5" fill="none" stroke="var(--blue)" strokeWidth="1.5" strokeDasharray="6 5" opacity="0.75" />
+              </svg>
+              {selectedCorpId ? (
+                <EveImage
+                  category="corporations"
+                  id={selectedCorpId}
+                  variation="logo"
+                  size={64}
+                  px={30}
+                  round
+                  style={{ width: 30, height: 30, flexShrink: 0 }}
+                />
+              ) : (
+                <span style={{ color: 'var(--blue)', fontSize: 18 }}>⬡</span>
+              )}
+            </div>
             <div>
-              <div style={{ color: 'var(--blue)', fontWeight: 700, fontSize: '0.78rem', letterSpacing: '0.18em' }}>EVE</div>
-              <div style={{ color: 'var(--text-dim)', fontSize: '0.6rem', letterSpacing: '0.12em' }}>DASHBOARD</div>
+              <div className="dl-display" style={{ color: '#eef1ff', fontWeight: 700, fontSize: '0.86rem', letterSpacing: '0.06em' }}>EVE</div>
+              <div style={{ color: 'var(--text-dim)', fontSize: '0.58rem', letterSpacing: '0.2em' }}>DASHBOARD</div>
             </div>
           </NavLink>
         )}
@@ -925,6 +934,8 @@ export default function Sidebar({ mobile = false, open = false, onClose }: { mob
       </div>
 
       {/* De externe corp-links zitten nu in de menu-boom hierboven (groep 'Links'). */}
+
+      {!collapsed && <EveClock />}
 
       {/* Accountbeheer + character-switcher staan nu op de Instellingen-pagina. */}
       <NavLink

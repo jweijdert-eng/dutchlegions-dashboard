@@ -32,6 +32,8 @@ import LocalChatWidget from '../components/LocalChatWidget'
 import TopKillersTicker from '../components/TopKillersTicker'
 import KillOfDay from '../components/KillOfDay'
 import Starfield from '../components/Starfield'
+import DashKillFeed from '../components/DashKillFeed'
+import { useCountUp } from '../hooks/useCountUp'
 import { useMemberSettings } from '../utils/memberSettings'
 import { useCorpWallets } from '../hooks/useCorpWallets'
 import type { CorpWalletData } from '../api/corpWallet'
@@ -113,7 +115,7 @@ function saveCharOrder(order: number[]) {
 function Section({ title, link, children, dragHandle }: { title: string; link?: string; children: React.ReactNode; dragHandle?: React.ReactNode }) {
   const navigate = useNavigate()
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 3, overflow: 'hidden' }}>
+    <div className="dl-card" style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
       <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.55rem 0.875rem', borderBottom: '1px solid var(--border)', background: 'var(--surface2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
           {dragHandle}
@@ -830,6 +832,13 @@ export default function Dashboard() {
   const yesterdayISK = dayEarnings(allJournal, 1)
   const trendUp      = todayISK >= yesterdayISK
 
+  // Oplopende getallen voor het grote blok en de statkaarten
+  const walletAnim = useCountUp(phase1Loading ? 0 : totalWallet)
+  const todayAnim  = useCountUp(phase1Loading ? 0 : todayISK)
+  const ordersAnim = useCountUp(phase1Loading ? 0 : allOrders.length, 1000)
+  const activeJobs = allJobs.filter(j => j.status === 'active' || j.status === 'ready').length
+  const jobsAnim   = useCountUp(phase1Loading ? 0 : activeJobs, 1000)
+
   const urgentAlerts = alerts.readyJobs + alerts.unreadMail + allOrders.filter(o => {
     const exp = new Date(o.issued); exp.setDate(exp.getDate() + o.duration)
     return exp.getTime() - Date.now() < 3600000
@@ -891,7 +900,7 @@ export default function Dashboard() {
 
       {/* Character banner — space-hero */}
       {primary && (
-        <div className="hero-rise" style={{ position: 'relative', height: 128, background: 'radial-gradient(120% 160% at 12% 0%, #12123a 0%, #0a0a22 45%, #06060f 100%)', border: '1px solid var(--border)', borderRadius: 6, marginBottom: GAP, overflow: 'hidden' }}>
+        <div className="hero-rise dl-card" style={{ position: 'relative', height: 150, background: 'radial-gradient(120% 160% at 12% 0%, #13143c 0%, #0b0b24 45%, #07071a 100%)', border: '1px solid var(--border)', borderRadius: 18, marginBottom: GAP, overflow: 'hidden' }}>
           {/* Nevel-gloed */}
           <div style={{ position: 'absolute', inset: 0, animation: 'nebula-pulse 7s ease-in-out infinite', background: 'radial-gradient(60% 120% at 18% 30%, rgba(0,180,216,0.20) 0%, transparent 60%), radial-gradient(50% 120% at 85% 80%, rgba(240,192,64,0.12) 0%, transparent 55%)' }} />
           {/* Sterrenveld */}
@@ -903,19 +912,25 @@ export default function Dashboard() {
           )}
           {/* Onderrand-accentlijn */}
           <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1, background: 'linear-gradient(90deg, transparent, rgba(0,180,216,0.5), transparent)' }} />
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', padding: '0 1.5rem', gap: '1.1rem' }}>
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', padding: '0 1.75rem', gap: '1.4rem' }}>
             {/* Portret met gloei-ring */}
             <div style={{ position: 'relative', flexShrink: 0, display: 'flex' }}>
               {/* pulserende gloed-halo erachter */}
               <div style={{ position: 'absolute', inset: -10, borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,180,216,0.5) 0%, rgba(0,180,216,0) 70%)', animation: 'nebula-pulse 5s ease-in-out infinite' }} />
-              {/* egale gradient-ring als rand om het portret (padding → altijd gecentreerd) */}
-              <div style={{ position: 'relative', borderRadius: '50%', padding: 3, background: 'conic-gradient(from 140deg, #00b4d8, #7fe0ff, #f0c040, #7fe0ff, #00b4d8)', display: 'flex', boxShadow: '0 0 16px -3px rgba(0,180,216,0.6)' }}>
-                <EveImage category="characters" id={primary.characterId} variation="portrait" size={128} px={78} round
-                  style={{ display: 'block', border: '2px solid rgba(5,5,15,0.95)' }} />
+              {/* draaiende ring om het portret */}
+              <div style={{ position: 'relative', width: 96, height: 96 }}>
+                <div className="dl-spin" aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'conic-gradient(from 0deg, #00b4d8, transparent 35%, #f0c040 60%, transparent 85%, #00b4d8)' }} />
+                <div style={{ position: 'absolute', inset: 4, borderRadius: '50%', overflow: 'hidden', background: '#10122a' }}>
+                  <EveImage category="characters" id={primary.characterId} variation="portrait" size={128} px={88} round style={{ display: 'block' }} />
+                </div>
+                {banner?.corporationId && (
+                  <EveImage category="corporations" id={banner.corporationId} variation="logo" size={64} px={32} round
+                    style={{ position: 'absolute', right: -4, bottom: -4, border: '3px solid #0b0b24', background: '#0b0b24' }} />
+                )}
               </div>
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700, letterSpacing: '0.02em', marginBottom: '0.15rem', textShadow: '0 0 18px rgba(0,180,216,0.35)' }}>{primary.characterName}</div>
+              <h2 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#eef1ff', marginBottom: '0.3rem', textShadow: '0 0 18px rgba(0,180,216,0.35)' }}>{primary.characterName}</h2>
               {banner?.corp && (
                 <div style={{ fontSize: '0.72rem', marginTop: '0.1rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   {banner.corporationId && (
@@ -961,9 +976,9 @@ export default function Dashboard() {
               })()}
             </div>
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
-              <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)', fontWeight: 700, letterSpacing: '0.12em', marginBottom: '0.25rem' }}>WALLET</div>
-              <div style={{ fontSize: '1rem', fontWeight: 700, color: totalWallet < 0 ? 'var(--red)' : 'var(--gold)' }}>
-                {phase1Loading ? '...' : `${fmtISK(totalWallet)} ISK`}
+              <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)', fontWeight: 700, letterSpacing: '0.18em', marginBottom: '0.15rem' }}>WALLET</div>
+              <div className="dl-num" style={{ fontSize: '2rem', lineHeight: 1.1, fontWeight: 700, color: totalWallet < 0 ? 'var(--red)' : 'var(--gold)' }}>
+                {phase1Loading ? '...' : <>{fmtISK(walletAnim)}<span style={{ fontSize: '0.85rem', marginLeft: 5, opacity: 0.8 }}>ISK</span></>}
               </div>
               <div style={{ fontSize: '0.65rem', marginTop: '0.15rem', color: trendUp ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>
                 {phase1Loading ? '' : `${trendUp ? '▲' : '▼'} ${fmtISK(todayISK)} vandaag`}
@@ -1021,17 +1036,17 @@ export default function Dashboard() {
       {/* 4 stat cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: GAP, marginBottom: GAP }}>
         {[
-          { label: 'TOTAAL WALLET',  value: phase1Loading ? '...' : `${fmtISK(totalWallet)} ISK`, color: 'var(--gold)' },
-          { label: 'VANDAAG',        value: phase1Loading ? '...' : `${fmtISK(todayISK)} ISK`,    color: trendUp ? 'var(--green)' : 'var(--text)',
+          { label: 'TOTAAL WALLET',  value: phase1Loading ? '...' : `${fmtISK(walletAnim)} ISK`, color: 'var(--gold)' },
+          { label: 'VANDAAG',        value: phase1Loading ? '...' : `${fmtISK(todayAnim)} ISK`,    color: trendUp ? 'var(--green)' : 'var(--text)',
             sub: phase1Loading ? '' : yesterdayISK > 0 ? `Gisteren: ${fmtISK(yesterdayISK)} ISK` : undefined },
-          { label: 'ACTIEVE ORDERS', value: phase1Loading ? '...' : String(allOrders.length),     color: 'var(--blue)',
+          { label: 'ACTIEVE ORDERS', value: phase1Loading ? '...' : String(Math.round(ordersAnim)), color: 'var(--blue)',
             sub: phase1Loading ? '' : allOrders.length > 0 ? `${fmtISK(allOrders.filter(o => !o.is_buy_order).reduce((s, o) => s + o.price * o.volume_remain, 0))} ISK te verkopen` : undefined },
-          { label: 'INDUSTRY JOBS',  value: phase1Loading ? '...' : String(allJobs.filter(j => j.status === 'active' || j.status === 'ready').length), color: 'var(--blue)',
+          { label: 'INDUSTRY JOBS',  value: phase1Loading ? '...' : String(Math.round(jobsAnim)), color: 'var(--blue)',
             sub: phase1Loading ? '' : allJobs.filter(j => j.status === 'ready').length > 0 ? `${allJobs.filter(j => j.status === 'ready').length} klaar` : undefined },
-        ].map(({ label, value, color, sub }) => (
-          <div key={label} className="stat-card" style={{ '--accent': color, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4, padding: '0.875rem 1rem' } as React.CSSProperties}>
+        ].map(({ label, value, color, sub }, i) => (
+          <div key={label} className={`stat-card dl-card dl-lift dl-rise dl-d${i + 2}`} style={{ '--accent': color, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '1rem 1.1rem' } as React.CSSProperties}>
             <div style={{ fontSize: '0.55rem', color: 'var(--text-dim)', fontWeight: 700, letterSpacing: '0.18em', marginBottom: '0.35rem' }}>{label}</div>
-            <div style={{ fontSize: '1.05rem', fontWeight: 700, color }}>{value}</div>
+            <div className="dl-num" style={{ fontSize: '1.45rem', fontWeight: 700, color }}>{value}</div>
             {sub && <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: '0.2rem' }}>{sub}</div>}
           </div>
         ))}
@@ -1069,11 +1084,12 @@ export default function Dashboard() {
         </SortableContext>
       </DndContext>
 
-      {/* In-game agenda */}
-      <div style={{ marginBottom: GAP }}>
+      {/* In-game agenda + live corp-killfeed */}
+      <div className="dl-agenda-row" style={{ display: 'grid', gridTemplateColumns: previewMode ? '1fr' : 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: GAP, marginBottom: GAP, alignItems: 'stretch' }}>
         <Section title="IN-GAME AGENDA">
           <CalendarWidget events={calendarEvents} loading={calendarLoading} />
         </Section>
+        {!previewMode && <div style={{ height: 460 }}><DashKillFeed /></div>}
       </div>
 
       {/* Charts */}

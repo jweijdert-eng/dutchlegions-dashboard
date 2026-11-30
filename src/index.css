@@ -1,15 +1,18 @@
 :root {
   --bg: #05050e;
-  --surface: #0b0b1a;
-  --surface2: #0f0f22;
-  --border: #1c1c35;
+  --surface: #0c0d1f;
+  --surface2: #11132a;
+  --border: #1f2244;
   --blue: #00b4d8;
   --gold: #f0c040;
   --red: #e05555;
   --green: #3ecf6e;
   --text: #c8cde8;
-  --text-dim: #a0a0be;
+  --text-dim: #a0a5c8;
   --sidebar-width: 200px;
+  --radius: 12px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-display: 'Space Grotesk', Inter, 'Segoe UI', system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -17,14 +20,17 @@
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-family: Inter, 'Segoe UI', system-ui, sans-serif;
   font-size: 13px;
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
 
 #root {
   display: flex;
   min-height: 100vh;
+  position: relative;
+  z-index: 1;
 }
 
 ::-webkit-scrollbar { width: 4px; height: 4px; }
@@ -118,3 +124,112 @@ body {
   .hero-rise { animation: none; }
   .stat-card { transition: none; }
 }
+
+/* ═══ Nieuw jasje (nov 2026): sterrenhemel, glazen kaarten, beweging ═══════════
+   Geldt voor álle pagina's. De pagina's gebruiken inline-stijlen; via
+   attribuut-selectors op die stijlen krijgen hun kaarten de nieuwe vorm. */
+
+/* Drijvende sterrenhemel + nevel achter de hele app */
+@keyframes dl-drift { to { background-position: -640px 320px, -320px 160px, -960px 480px; } }
+@keyframes dl-glow  { 0%, 100% { opacity: .45; transform: scale(1); } 50% { opacity: .85; transform: scale(1.08); } }
+body::before, body::after {
+  content: ''; position: fixed; pointer-events: none; z-index: 0;
+}
+body::before {
+  inset: 0; opacity: .55;
+  background-image:
+    radial-gradient(1px 1px at 40px 60px, #ffffffb0, transparent 60%),
+    radial-gradient(1px 1px at 180px 210px, #9fe7ffa0, transparent 60%),
+    radial-gradient(1.5px 1.5px at 260px 90px, #ffffff90, transparent 60%);
+  background-size: 320px 320px, 280px 280px, 410px 410px;
+  animation: dl-drift 180s linear infinite;
+}
+body::after {
+  left: 35%; top: -260px; width: 760px; height: 560px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 180, 216, .16), transparent);
+  filter: blur(60px);
+  animation: dl-glow 14s ease-in-out infinite;
+}
+
+/* Kopjes en cijfers in het display-lettertype */
+h1, h2, h3, .dl-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+.dl-num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+
+/* Binnenkomen: blokken schuiven één voor één omhoog */
+@keyframes dl-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.dl-rise { animation: dl-rise .7s var(--ease-out) both; }
+.dl-main > * { animation: dl-rise .6s var(--ease-out) both; }
+.dl-main > *:nth-child(2) { animation-delay: .05s; }
+.dl-main > *:nth-child(3) { animation-delay: .10s; }
+.dl-main > *:nth-child(4) { animation-delay: .15s; }
+.dl-main > *:nth-child(5) { animation-delay: .20s; }
+.dl-main > *:nth-child(6) { animation-delay: .25s; }
+.dl-main > *:nth-child(n+7) { animation-delay: .30s; }
+.dl-d1 { animation-delay: .05s; } .dl-d2 { animation-delay: .12s; } .dl-d3 { animation-delay: .19s; }
+.dl-d4 { animation-delay: .26s; } .dl-d5 { animation-delay: .33s; } .dl-d6 { animation-delay: .40s; }
+
+/* Kaarten: rond, glas, zachte rand-gloed bij hover (alle pagina's) */
+.dl-main div[style*="background: var(--surface)"][style*="border: 1px solid var(--border)"],
+.dl-main div[style*="background: var(--surface2)"][style*="border: 1px solid var(--border)"],
+.dl-card {
+  border-radius: var(--radius) !important;
+  transition: border-color .3s, box-shadow .3s, transform .35s var(--ease-out);
+}
+.dl-main div[style*="background: var(--surface)"][style*="border: 1px solid var(--border)"]:hover,
+.dl-card:hover {
+  border-color: color-mix(in srgb, var(--blue) 35%, var(--border)) !important;
+  box-shadow: 0 16px 34px -24px rgba(0, 180, 216, .75);
+}
+.dl-lift:hover { transform: translateY(-3px); }
+
+/* Tabellen: rustige koprij, regels lichten op */
+.dl-main table { border-collapse: collapse; }
+.dl-main tbody tr { transition: background-color .2s; }
+.dl-main tbody tr:hover { background-color: rgba(0, 180, 216, .05); }
+
+/* Knoppen en velden: zachte overgangen + duidelijke focus */
+.dl-main button, .dl-nav button { transition: background-color .2s, border-color .2s, color .2s, transform .15s, box-shadow .2s; }
+.dl-main button:not(:disabled):active { transform: scale(.97); }
+.dl-main input, .dl-main select, .dl-main textarea { transition: border-color .2s, box-shadow .2s; }
+.dl-main input:focus, .dl-main select:focus, .dl-main textarea:focus {
+  outline: none; border-color: var(--blue) !important; box-shadow: 0 0 0 3px rgba(0, 180, 216, .18);
+}
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Zijbalk */
+.dl-nav { background: rgba(9, 10, 24, .9) !important; }
+.dl-nav a, .dl-nav [data-group] { transition: background-color .2s, color .2s, border-color .2s; }
+.dl-nav a:hover, .dl-nav [data-group]:hover { background-color: rgba(255, 255, 255, .045); color: #eef1ff; }
+@keyframes dl-nav-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.dl-nav-kids { animation: dl-nav-in .35s var(--ease-out) both; }
+.dl-chev { display: inline-block; transition: transform .3s var(--ease-out); }
+
+/* Draaiende ring, pulserende stip */
+@keyframes dl-spin { to { transform: rotate(360deg); } }
+.dl-spin { animation: dl-spin 9s linear infinite; }
+@keyframes dl-pulse { 0% { box-shadow: 0 0 0 0 rgba(62, 207, 110, .55); } 100% { box-shadow: 0 0 0 9px rgba(62, 207, 110, 0); } }
+.dl-pulse { animation: dl-pulse 1.8s ease-out infinite; }
+
+/* Voortgangsbalk met glans */
+@keyframes dl-shimmer { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.dl-bar { position: relative; overflow: hidden; transition: width 1.2s var(--ease-out); }
+.dl-bar::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation: dl-shimmer 2.6s ease-in-out infinite; }
+
+/* Killfeed: nieuwe regel schuift naar binnen */
+@keyframes dl-feed-in {
+  from { opacity: 0; transform: translateX(-18px); background-color: rgba(0, 180, 216, .22); }
+  to   { opacity: 1; transform: none; }
+}
+.dl-feed-in { animation: dl-feed-in .9s var(--ease-out) both; }
+
+/* Wie minder beweging wil, krijgt de stille versie */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@media (max-width: 900px) {
+  .dl-agenda-row { grid-template-columns: 1fr !important; }
+}
+
+/* Pagina's met className="card" kregen nooit een kaartstijl; :where() houdt de voorrang laag. */
+:where(.dl-main) .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
