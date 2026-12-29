@@ -173,6 +173,7 @@ export function loadLayout(): LayoutEntry[] {
 export function saveLayout(l: LayoutEntry[]) { try { localStorage.setItem(NAV_LS_KEY, JSON.stringify(l)) } catch { /* ignore */ } }
 
 const ADMIN_CHAR_ID = 1831618559
+const CORP_ID = 98652891   // Dutch Legions: logo als er geen character gekozen is
 
 // Voegt de actuele externe links in de layout: verdwenen links eruit, ontbrekende in
 // een groep met de naam 'Links' (bestaande hergebruikt, anders nieuw). Puur (geen state).
@@ -743,11 +744,11 @@ export default function Sidebar({ mobile = false, open = false, onClose }: { mob
     })()
     : null
 
-  const selectedCorpId = selectedCharId
+  const selectedCorpId = (selectedCharId
     ? charData.get(selectedCharId)?.corpId ?? null
     : tokens.length === 1
       ? charData.get(tokens[0].characterId)?.corpId ?? null
-      : sharedCorpId
+      : sharedCorpId) ?? CORP_ID
 
   return (
     <nav className="dl-nav" style={{
