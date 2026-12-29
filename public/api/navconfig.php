@@ -32,7 +32,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $layout = is_array($data['layout'] ?? null) ? $data['layout'] : [];
         $labels = is_array($data['labels'] ?? null) ? $data['labels'] : [];
-        $payload = json_encode(['layout' => $layout, 'labels' => $labels], JSON_UNESCAPED_UNICODE);
+        // Emoji als \u-codes opslaan: de databaseverbinding is utf8 (max. 3 bytes per teken)
+        // en maakt van een losse emoji anders '????'.
+        $payload = json_encode(['layout' => $layout, 'labels' => $labels]);
         if (strlen($payload) > 30000) { http_response_code(413); echo json_encode(['error' => 'too large']); exit; }
         $pdo->prepare('INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = ?')
             ->execute(['nav_menu', $payload, $payload]);

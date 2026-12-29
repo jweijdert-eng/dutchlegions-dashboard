@@ -118,6 +118,14 @@ const DEFAULT_LAYOUT: LayoutEntry[] = [
 ]
 
 const NAV_LS_KEY = 'nav_layout_v1'
+// Standaardicoon per groep. Ook gebruikt om iconen te herstellen die de database ooit
+// tot '????' heeft verminkt.
+const GROUP_ICONS: Record<string, string> = {
+  ...Object.fromEntries(DEFAULT_LAYOUT.flatMap(e => e.kind === 'group' ? [[e.id, e.icon]] : [])),
+  'grp-ontwikkeling': '🚧',
+  'grp-links': '🔗',
+}
+const heelIcoon = (id: string, icon: string) => !icon || /^\?+$/.test(icon) ? GROUP_ICONS[id] ?? '▦' : icon
 // Onbekende paden eruit + nieuwe pagina's die nog nergens staan onderaan toevoegen
 function cleanLayout(layout: LayoutEntry[]): LayoutEntry[] {
   const present = new Set<string>()
@@ -126,7 +134,7 @@ function cleanLayout(layout: LayoutEntry[]): LayoutEntry[] {
     if (e.kind === 'group') {
       const children = (e.children ?? []).filter(keepKey)
       children.forEach(p => present.add(p))
-      clean.push({ ...e, children })
+      clean.push({ ...e, icon: heelIcoon(e.id, e.icon), children })
     } else if (e.kind === 'item' && keepKey(e.path)) {
       present.add(e.path); clean.push(e)
     }
@@ -150,7 +158,7 @@ function cleanLayout(layout: LayoutEntry[]): LayoutEntry[] {
     const gi = clean.findIndex(e => e.kind === 'group' && /^ontwikkeling$/i.test(e.label))
     const g = gi >= 0 ? clean[gi] : null
     if (g && g.kind === 'group') clean[gi] = { ...g, children: [...g.children, ...missingWip] }
-    else clean.push({ kind: 'group', id: 'grp-ontwikkeling', label: 'Ontwikkeling', icon: '🚧', children: missingWip, adminOnly: true })
+    else clean.push({ kind: 'group', id: 'grp-ontwikkeling', label: 'Ontwikkeling', icon: GROUP_ICONS['grp-ontwikkeling'], children: missingWip, adminOnly: true })
   }
   return clean
 }
@@ -178,7 +186,7 @@ function mergeLinks(layout: LayoutEntry[], urls: string[]): LayoutEntry[] {
   const missing = urls.filter(u => !present.has(u))
   if (missing.length) {
     let idx = next.findIndex(e => e.kind === 'group' && /^links$/i.test(e.label))
-    if (idx === -1) { next = [...next, { kind: 'group', id: 'grp-links', label: 'Links', icon: '🔗', children: [] }]; idx = next.length - 1 }
+    if (idx === -1) { next = [...next, { kind: 'group', id: 'grp-links', label: 'Links', icon: GROUP_ICONS['grp-links'], children: [] }]; idx = next.length - 1 }
     next = next.map((e, i) => i === idx && e.kind === 'group' ? { ...e, children: [...e.children, ...missing] } : e)
   }
   return next
